@@ -1,0 +1,297 @@
+
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+
+#define MAX_USERS 50
+#define MAX_NAME 50
+
+// Global data
+char users[MAX_USERS][MAX_NAME];
+int friends[MAX_USERS][MAX_USERS];
+int userCount = 0;
+
+// Read a line safely
+void readLine(char str[], int size) {
+    if (fgets(str, size, stdin) == NULL) {
+        str[0] = '\0';
+        return;
+    }
+
+    str[strcspn(str, "\n")] = '\0';
+}
+
+// Read integer safely
+int readInt() {
+    char input[30];
+    char *end;
+    long value;
+
+    readLine(input, sizeof(input));
+
+    value = strtol(input, &end, 10);
+
+    if (end == input || *end != '\0') {
+        return -1;
+    }
+
+    return (int)value;
+}
+
+// Find user by name
+int findUser(char name[]) {
+    for (int i = 0; i < userCount; i++) {
+        if (strcmp(users[i], name) == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// Add new user
+void addUser() {
+    char name[MAX_NAME];
+
+    if (userCount >= MAX_USERS) {
+        printf("\nUser limit reached!\n");
+        return;
+    }
+
+    printf("\nEnter user name: ");
+    readLine(name, MAX_NAME);
+
+    if (strlen(name) == 0) {
+        printf("\nName cannot be empty!\n");
+        return;
+    }
+
+    if (findUser(name) != -1) {
+        printf("\nUser already exists!\n");
+        return;
+    }
+
+    strcpy(users[userCount], name);
+    userCount++;
+
+    printf("\nUser added successfully!\n");
+}
+
+// Display all users
+void displayUsers() {
+    printf("\n===== REGISTERED USERS =====\n");
+
+    if (userCount == 0) {
+        printf("No users available.\n");
+        return;
+    }
+
+    for (int i = 0; i < userCount; i++) {
+        printf("%d. %s\n", i + 1, users[i]);
+    }
+}
+
+// Add friendship
+void addFriend() {
+    char name1[MAX_NAME], name2[MAX_NAME];
+
+    printf("\nEnter first user name: ");
+    readLine(name1, MAX_NAME);
+
+    printf("Enter second user name: ");
+    readLine(name2, MAX_NAME);
+
+    int u = findUser(name1);
+    int v = findUser(name2);
+
+    if (u == -1 || v == -1) {
+        printf("\nUser not found!\n");
+        return;
+    }
+
+    if (u == v) {
+        printf("\nA user cannot be their own friend!\n");
+        return;
+    }
+
+    if (friends[u][v] == 1) {
+        printf("\nFriendship already exists!\n");
+        return;
+    }
+
+    // Undirected friendship
+    friends[u][v] = 1;
+    friends[v][u] = 1;
+
+    printf("\nFriendship created successfully!\n");
+}
+
+// Display friends
+void displayFriends() {
+    char name[MAX_NAME];
+
+    printf("\nEnter user name: ");
+    readLine(name, MAX_NAME);
+
+    int u = findUser(name);
+
+    if (u == -1) {
+        printf("\nUser not found!\n");
+        return;
+    }
+
+    printf("\n===== %s's FRIEND LIST =====\n", users[u]);
+
+    int count = 0;
+
+    for (int i = 0; i < userCount; i++) {
+        if (friends[u][i] == 1) {
+            printf("- %s\n", users[i]);
+            count++;
+        }
+    }
+
+    if (count == 0) {
+        printf("No friends found.\n");
+    }
+}
+
+// Count mutual friends
+int countMutualFriends(int u, int v) {
+    int count = 0;
+
+    for (int i = 0; i < userCount; i++) {
+        if (friends[u][i] == 1 &&
+            friends[v][i] == 1) {
+            count++;
+        }
+    }
+
+    return count;
+}
+
+// Recommend friends
+void recommendFriends() {
+    char name[MAX_NAME];
+
+    printf("\nEnter user name: ");
+    readLine(name, MAX_NAME);
+
+    int u = findUser(name);
+
+    if (u == -1) {
+        printf("\nUser not found!\n");
+        return;
+    }
+
+    int recommendations[MAX_USERS];
+    int mutualCount[MAX_USERS];
+    int count = 0;
+
+    printf("\n===== FRIEND RECOMMENDATIONS =====\n");
+
+    for (int i = 0; i < userCount; i++) {
+
+        // Skip self and existing friends
+        if (i == u || friends[u][i] == 1) {
+            continue;
+        }
+
+        int mutual = countMutualFriends(u, i);
+
+        if (mutual > 0) {
+            recommendations[count] = i;
+            mutualCount[count] = mutual;
+            count++;
+        }
+    }
+
+    if (count == 0) {
+        printf("No recommendations available.\n");
+        return;
+    }
+
+    // Sort recommendations by mutual friends
+    for (int i = 0; i < count - 1; i++) {
+        for (int j = i + 1; j < count; j++) {
+
+            if (mutualCount[i] < mutualCount[j]) {
+
+                int temp = mutualCount[i];
+                mutualCount[i] = mutualCount[j];
+                mutualCount[j] = temp;
+
+                temp = recommendations[i];
+                recommendations[i] = recommendations[j];
+                recommendations[j] = temp;
+            }
+        }
+    }
+
+    printf("\nRecommended friends for %s:\n", users[u]);
+
+    for (int i = 0; i < count; i++) {
+        printf("\n%d. %s\n",
+               i + 1,
+               users[recommendations[i]]);
+
+        printf("   Mutual Friends: %d\n",
+               mutualCount[i]);
+    }
+}
+
+// Main function
+int main() {
+    int choice;
+
+    printf("====================================\n");
+    printf("     FRIEND RECOMMENDATION SYSTEM\n");
+    printf("====================================\n");
+
+    while (1) {
+
+        printf("\n========== MAIN MENU ==========\n");
+        printf("1. Add User\n");
+        printf("2. Display All Users\n");
+        printf("3. Add Friendship\n");
+        printf("4. View Friends List\n");
+        printf("5. Recommend Friends\n");
+        printf("6. Exit\n");
+
+        printf("\nEnter your choice: ");
+
+        choice = readInt();
+
+        switch (choice) {
+
+            case 1:
+                addUser();
+                break;
+
+            case 2:
+                displayUsers();
+                break;
+
+            case 3:
+                addFriend();
+                break;
+
+            case 4:
+                displayFriends();
+                break;
+
+            case 5:
+                recommendFriends();
+                break;
+
+            case 6:
+                printf("\nThank you for using the system!\n");
+                return 0;
+
+            default:
+                printf("\nInvalid choice! Try again.\n");
+        }
+    }
+
+    return 0;
+}
+
